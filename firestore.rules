@@ -1,0 +1,148 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Definitions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function incoming() {
+      return request.resource.data;
+    }
+    
+    function existing() {
+      return resource.data;
+    }
+    
+    function isValidId(id) {
+       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Entity validation
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['displayName', 'createdAt'])
+        && data.keys().size() >= 2
+        && data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 50
+        && data.createdAt == request.time;
+    }
+
+    function isValidUserProfileUpdate(data) {
+      return data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 50;
+    }
+
+    function isValidPrivateInfo(data) {
+      return data.keys().hasAll(['phoneNumber', 'createdAt'])
+        && data.keys().size() == 2
+        && data.phoneNumber is string
+        && data.phoneNumber.size() >= 8
+        && data.phoneNumber.size() <= 20
+        && data.phoneNumber.matches('^\\+[0-9]+$')
+        && data.createdAt == request.time;
+    }
+
+    function isValidChatRoom(data) {
+      return data.keys().hasAll(['isGroup', 'members', 'createdAt', 'createdBy'])
+        && data.isGroup is bool
+        && data.members is list
+        && data.members.size() > 0
+        && data.members.size() <= 10
+        && data.createdAt == request.time
+        && data.createdBy == request.auth.uid;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['text', 'senderId', 'senderName', 'sentAt'])
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 2000
+        && data.senderId == request.auth.uid
+        && data.senderName is string
+        && data.senderName.size() >= 2
+        && data.senderName.size() <= 50
+        && data.sentAt == request.time;
+    }
+
+    // 2. Collection Route Security Rules
+    
+    // Users Collection
+    match /users/{userId} {
+      allow read, get: if isSignedIn() && isValidId(userId);
+      
+      allow create: if isSignedIn() 
+        && request.auth.uid == userId 
+        && isValidUserProfile(incoming());
+        
+      allow update: if isSignedIn() 
+        && request.auth.uid == userId 
+        && isValidUserProfileUpdate(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL']);
+        
+      allow delete: if false;
+      
+      // Private PII subcollection
+      match /private/info {
+        allow read, get: if isSignedIn() && request.auth.uid == userId;
+        
+        allow create: if isSignedIn() 
+          && request.auth.uid == userId 
+          && isValidPrivateInfo(incoming());
+          
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // Chat Rooms Collection
+    match /rooms/{roomId} {
+      allow get, read, list: if isSignedIn() 
+        && isValidId(roomId)
+        && request.auth.uid in existing().members;
+        
+      allow create: if isSignedIn() 
+        && isValidId(roomId)
+        && isValidChatRoom(incoming())
+        && request.auth.uid in incoming().members;
+        
+      allow update: if isSignedIn() 
+        && isValidId(roomId)
+        && request.auth.uid in existing().members
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'lastMessageText', 'lastMessageSenderId', 'lastMessageSenderName', 'lastMessageSentAt'
+          ])
+          ||
+          (incoming().diff(existing()).affectedKeys().hasOnly(['members'])
+           && incoming().members.size() > 0 
+           && incoming().members.size() <= 10)
+        );
+        
+      allow delete: if false;
+      
+      // Messages Subcollection inside rooms
+      match /messages/{messageId} {
+        allow get, read, list: if isSignedIn() 
+          && isValidId(messageId)
+          && request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.members;
+          
+        allow create: if isSignedIn() 
+          && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.members;
+          
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

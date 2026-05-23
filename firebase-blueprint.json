@@ -1,0 +1,135 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public user profile information, visible to all registered users.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "description": "The user's chosen display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "The user's profile picture URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp."
+        }
+      },
+      "required": ["displayName", "createdAt"]
+    },
+    "PrivateInfo": {
+      "title": "PrivateInfo",
+      "description": "Private user information containing PII (Phone number). Accessible only by the owner.",
+      "type": "object",
+      "properties": {
+        "phoneNumber": {
+          "type": "string",
+          "description": "The authenticated phone number."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp."
+        }
+      },
+      "required": ["phoneNumber", "createdAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "A chat room group or direct message channel.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name of the room."
+        },
+        "isGroup": {
+          "type": "boolean",
+          "description": "Whether this is a group chat or a 1-to-1 chat."
+        },
+        "members": {
+          "type": "array",
+          "description": "List of user UIDs participating in this chat (max 10)."
+        },
+        "lastMessageText": {
+          "type": "string",
+          "description": "The content of the latest message."
+        },
+        "lastMessageSenderId": {
+          "type": "string",
+          "description": "The UID of the sender of the latest message."
+        },
+        "lastMessageSenderName": {
+          "type": "string",
+          "description": "The name of the sender of the latest message."
+        },
+        "lastMessageSentAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the latest message was sent."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "The creator's user UID."
+        }
+      },
+      "required": ["isGroup", "members", "createdAt", "createdBy"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single message inside a chat room.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "The text content of the message."
+        },
+        "senderId": {
+          "type": "string",
+          "description": "The UID of the user who sent this message."
+        },
+        "senderName": {
+          "type": "string",
+          "description": "The display name of the sender."
+        },
+        "senderPhoto": {
+          "type": "string",
+          "description": "The avatar URL of the sender."
+        },
+        "sentAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of when the message was sent."
+        }
+      },
+      "required": ["text", "senderId", "senderName", "sentAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Public profiles accessible to authenticated chat members."
+    },
+    "users/{userId}/private/info": {
+      "schema": "PrivateInfo",
+      "description": "Private profile information containing PII. Owner access only."
+    },
+    "rooms/{roomId}": {
+      "schema": "ChatRoom",
+      "description": "Chat channels visible to member UIDs."
+    },
+    "rooms/{roomId}/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Individual chat messages inside a room."
+    }
+  }
+}

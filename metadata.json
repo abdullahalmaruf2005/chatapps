@@ -1,0 +1,6 @@
+{
+  "name": "Phone Chat",
+  "description": "A secure online chat app with real-time rooms and phone-number account creation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
